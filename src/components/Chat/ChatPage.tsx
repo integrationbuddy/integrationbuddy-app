@@ -208,12 +208,15 @@ export default function ChatPage({ onResetSettings }: ChatPageProps) {
     }
   };
 
-  const openAttachment = (attachment: ChatAttachment, src: string | null) => {
-    setLightbox({ attachment, src });
+  const openAttachment = (attachment: ChatAttachment, src: string | null, list?: ChatAttachment[]) => {
+    setLightbox({ attachment, src, list });
     if (!src) {
+      const same = (cur: LightboxItem | null) => Boolean(cur && cur.attachment.url === attachment.url);
       loadProtectedImage(attachment.url, authToken)
-        .then((full) => setLightbox((cur) => (cur && cur.attachment.url === attachment.url ? { ...cur, src: full } : cur)))
-        .catch(() => { /* Vorschau bleibt leer, Dialog zeigt den Ladekreis */ });
+        // Original lädt nicht: Vorschau zeigen, sonst kurzer Hinweis statt endlosem Ladekreis.
+        .catch(() => (attachment.thumb_url ? loadProtectedImage(attachment.thumb_url, authToken) : Promise.reject()))
+        .then((full) => setLightbox((cur) => (cur && same(cur) ? { ...cur, src: full } : cur)))
+        .catch(() => setLightbox((cur) => (cur && same(cur) ? { ...cur, failed: true } : cur)));
     }
   };
 
@@ -292,7 +295,7 @@ export default function ChatPage({ onResetSettings }: ChatPageProps) {
         </section>
       </div>
 
-      <Lightbox item={lightbox} onClose={() => setLightbox(null)} />
+      <Lightbox item={lightbox} onClose={() => setLightbox(null)} onNavigate={(a, list) => openAttachment(a, null, list)} />
 
       <LoginDialog
         open={login.open}

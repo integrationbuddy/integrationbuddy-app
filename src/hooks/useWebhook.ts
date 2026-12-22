@@ -1,12 +1,12 @@
 import { useAppStore } from "../store/appStore";
 import { isTauri, invokeCommand } from "../lib/tauri";
 import { AuthRequiredError, toAuthError } from "../lib/authError";
+import { normalizeAttachments } from "../lib/attachmentList";
 import type {
   WebhookPayload,
   WebhookResponseShape,
   SendMessageResult,
   ChatSource,
-  ChatAttachment,
 } from "../types";
 
 // ── Response parsing ──────────────────────────────────────────────────────────
@@ -21,22 +21,6 @@ function cleanSources(list: unknown): ChatSource[] | undefined {
       page: typeof s.page === "number" ? s.page : s.page ? Number(s.page) : null,
       section: s.section ?? null,
       similarity: typeof s.similarity === "number" ? s.similarity : null,
-    }));
-  return out.length ? out : undefined;
-}
-
-function cleanAttachments(list: unknown): ChatAttachment[] | undefined {
-  if (!Array.isArray(list)) return undefined;
-  const out = list
-    .filter((a): a is ChatAttachment => Boolean(a) && typeof a === "object" && typeof (a as ChatAttachment).url === "string")
-    .filter((a) => /^https:\/\//.test(a.url) && (a.type ?? "image") === "image")
-    .map((a) => ({
-      type: "image" as const,
-      file: a.file,
-      title: a.title ?? null,
-      mime: a.mime ?? null,
-      url: a.url,
-      thumb_url: a.thumb_url && /^https:\/\//.test(a.thumb_url) ? a.thumb_url : null,
     }));
   return out.length ? out : undefined;
 }
@@ -70,7 +54,7 @@ export function parseResponse(raw: string): SendMessageResult {
       return {
         text: typeof text === "string" ? text : JSON.stringify(text),
         sources:        cleanSources(candidate.sources),
-        attachments:    cleanAttachments(candidate.attachments),
+        attachments:    normalizeAttachments(candidate.attachments),
         skillOutput:    candidate.skillOutput,
         skillAction:    candidate.skillAction,
         collectedData:  candidate.collectedData,
