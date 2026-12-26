@@ -84,7 +84,7 @@ export interface ChatSource {
   similarity?: number | null;
 }
 
-/** Originaldatei, die zur Antwort gehört (bisher nur Bilder). Abruf nur mit gültigem Token. */
+/** Originaldatei, die zur Antwort gehört (bisher nur Bilder, höchstens 4). Abruf nur mit gültigem Token. */
 export interface ChatAttachment {
   type: "image";
   file: string;
@@ -92,6 +92,8 @@ export interface ChatAttachment {
   mime?: string | null;
   url: string;
   thumb_url?: string | null;
+  source?: string | null; // Dokument, aus dem das Bild stammt (z. B. Handbuch.docx)
+  bild?: number | null;   // laufende Nummer des Bildes im Dokument
 }
 
 /** Stand einer abhakbaren Lösungsanleitung, je Schritt in der Reihenfolge der Antwort. */

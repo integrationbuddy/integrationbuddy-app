@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import Icon from "../common/Icon";
-import AttachmentPreview from "./AttachmentPreview";
+import AttachmentGallery from "./AttachmentGallery";
 import SkillOutputCard from "./SkillOutputCard";
 import SolutionGuide from "./SolutionGuide";
 import { renderMarkdown } from "../../lib/markdown";
 import { parseGuide } from "../../lib/guide";
+import { normalizeAttachments } from "../../lib/attachmentList";
 import type { ChatAttachment, ChatSource, Message, SelectOption } from "../../types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -117,7 +118,7 @@ interface MessageItemProps {
   fresh: boolean;
   question?: string | null; // Nutzerfrage zu dieser Antwort, für den Ticket-Text
   onReply?: (value: string) => void;
-  onOpenAttachment: (attachment: ChatAttachment, src: string | null) => void;
+  onOpenAttachment: (attachment: ChatAttachment, src: string | null, list?: ChatAttachment[]) => void;
 }
 
 export default function MessageItem({ message, isLast, fresh, question = null, onReply, onOpenAttachment }: MessageItemProps) {
@@ -130,6 +131,8 @@ export default function MessageItem({ message, isLast, fresh, question = null, o
   const guide = useMemo(() => (body ? parseGuide(body) : null), [body]);
   const html = useMemo(() => (body && !guide ? renderMarkdown(body) : ""), [body, guide]);
   const groups = useMemo(() => groupSources(message.sources ?? []), [message.sources]);
+  // Auch gespeicherte Antworten aus dem Verlauf (ib-storage-v1) durch dieselbe Prüfung schicken.
+  const attachments = useMemo(() => normalizeAttachments(message.attachments) ?? [], [message.attachments]);
   const ts = message.timestamp instanceof Date ? message.timestamp : new Date(message.timestamp);
 
   const showButtons = !isUser && isLast && !replied && Boolean(message.buttons?.length) && onReply;
@@ -153,7 +156,7 @@ export default function MessageItem({ message, isLast, fresh, question = null, o
 
   // Eine Quelle, für die ein Bildanhang existiert, öffnet die Großansicht direkt.
   const attachmentFor = (g: SourceGroup): ChatAttachment | undefined =>
-    message.attachments?.find((a) => a.file === g.file || a.file.replace(/\.[^.]+$/, "") === g.file.replace(/\.[^.]+$/, ""));
+    attachments.find((a) => a.file === g.file || a.file.replace(/\.[^.]+$/, "") === g.file.replace(/\.[^.]+$/, ""));
 
   return (
     <div className={`msg ${isUser ? "msg--user" : "msg--assistant"}${fresh ? " chat__new" : ""}`}>
@@ -201,12 +204,8 @@ export default function MessageItem({ message, isLast, fresh, question = null, o
         </div>
       )}
 
-      {!isUser && message.attachments && message.attachments.length > 0 && (
-        <div className="msg__row" aria-label="Anhänge">
-          {message.attachments.map((a) => (
-            <AttachmentPreview key={a.url} attachment={a} onOpen={onOpenAttachment} />
-          ))}
-        </div>
+      {!isUser && attachments.length > 0 && (
+        <AttachmentGallery attachments={attachments} onOpen={onOpenAttachment} />
       )}
 
       {!isUser && message.skillOutput && <SkillOutputCard output={message.skillOutput} />}
